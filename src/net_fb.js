@@ -7,7 +7,7 @@ const NET=(()=>{
  const MAX=40,SLOW='Tak dapat sambung ke pelayan. Semak internet dan cuba sekali lagi.';
  let db=null,TS=null,ready=null,lp=null,skew=0,down=false,dt=0,code='',name='',off=[],offP=null;
  let st=null,ps={},pOK=false,last=-1,sending=false,sentAt=0,sentPh='',liveKey='',beat=0;   // bila saya host
- let lastV=null,b=0,lostAt=0,lost=false,asked=[];                                            // bila saya pemain
+ let lastV=null,b=0,lostAt=0,lost=false;                                                     // bila saya pemain
  const now=()=>Date.now()+skew,at=x=>'sc/r/'+code+(x?'/'+x:''),R=x=>db.ref(at(x)),mute=()=>{};
  const limit=(p,ms)=>Promise.race([p,new Promise((y,n)=>setTimeout(()=>n(new Error('masa')),ms||15000))]);
  const lib=src=>new Promise((y,n)=>{const e=document.createElement('script');e.src=src;e.onload=y;e.onerror=()=>{e.remove();n(new Error('lib'))};document.head.append(e)});
@@ -32,7 +32,7 @@ const NET=(()=>{
   if(o.ph==='show'){o.k=I(v.k,0,3);const w=o.pl.find(p=>p.i===v.win);o.win=w&&Array.isArray(w.a)?w.i:null}
   return o;
  }
- const paint=v=>{if(!sess||!code)return;if(v.q&&!asked.includes(v.q))asked.push(v.q);onView({...v,t0:P()+(v.at||0)-now(),left:(v.un||0)-now()})};
+ const paint=v=>{if(!sess||!code)return;onView({...v,t0:P()+(v.at||0)-now(),left:(v.un||0)-now()})};
  const show=()=>{if(st)paint(pack());else if(lastV)paint(lost?{...lastV,pl:lastV.pl.map(p=>p.i===lastV.h?{...p,on:0}:p)}:lastV)};
 
  /* ---- host ---- */
@@ -68,11 +68,10 @@ const NET=(()=>{
  const demote=()=>{st=null;if(offP)offP();mem.set('sc_host',null);R('b').onDisconnect().cancel().catch(mute)};
  /* sambung permainan daripada apa yang semua orang nampak. Baki soalan diambil semula dari bank. */
  function adopt(v){
-  const s=newGame(v.code,pid,'x',900,MAX);Object.assign(s,{slk:2000,ph:v.ph,gm:v.gm,v:v.v+1,z:v.z,r:v.r,secs:v.secs,cat:v.cat,n:v.n,kick:v.kick,used:asked.slice(),kn:v.pl.length,pl:v.pl.map(p=>({i:p.i,n:p.n,k:p.k,r:p.r,s:p.s,c:p.c,t:p.t}))});
+  const s=newGame(v.code,pid,'x',900,MAX,seen.list());Object.assign(s,{slk:2000,ph:v.ph,gm:v.gm,v:v.v+1,z:v.z,r:v.r,secs:v.secs,cat:v.cat,n:v.n,kick:v.kick,kn:v.pl.length,pl:v.pl.map(p=>({i:p.i,n:p.n,k:p.k,r:p.r,s:p.s,c:p.c,t:p.t}))});
   if(v.ph==='ask'||v.ph==='show'){
-   let f=pool(s,BANK).filter(x=>!asked.includes(x[1]));const from=v.ph==='ask'?v.r:v.r+1,need=v.n-from;if(f.length<need)f=pool(s,BANK);
-   const q=shuffle(f).slice(0,need).map(x=>{const o=shuffle(x.slice(2,6));return[x[1],o,o.indexOf(x[2])]});
-   s.qs=Array(from).fill(['',[],0]).concat(q);s.n=s.qs.length;s.used=asked.concat(q.map(x=>x[0]));
+   const from=v.ph==='ask'?v.r:v.r+1,q=pickQs(s,BANK,v.n-from);
+   s.qs=Array(from).fill(['',[],0]).concat(q);s.n=s.qs.length;
    if(v.ph==='ask')ask(s,v.r,now());
    else{s.qs[v.r]=[v.q,v.o,v.k];s.win=v.win;s.until=Math.max(v.un,now()+1500);v.pl.forEach(p=>{if(Array.isArray(p.a))s.an[p.i]={c:p.a[0],ms:p.a[1],at:0}})}
   }
@@ -99,7 +98,7 @@ const NET=(()=>{
   if(st)lead();
  }
  const gone=()=>{if(code){drop();home('Sesi ini sudah ditutup.')}};
- function drop(){off.forEach(f=>f());off=[];if(offP)offP();st=null;code='';lastV=null;lost=false;lostAt=0;asked=[];down=false;NET.down=false;mem.set('sc_host',null);url('')}
+ function drop(){off.forEach(f=>f());off=[];if(offP)offP();st=null;code='';lastV=null;lost=false;lostAt=0;down=false;NET.down=false;mem.set('sc_host',null);url('')}
  setInterval(()=>{
   if(!code||down)return;if(st)return step();if(!lastV)return;
   const bad=b===0||now()-b>12000;lostAt=bad?lostAt||Date.now():0;const l=bad&&Date.now()-lostAt>(b===0?3000:0);
@@ -116,12 +115,12 @@ const NET=(()=>{
    else{if(q.length===4)invited(q);libs().catch(mute)}
   },
   async enter(c,n){
-   name=n;asked=[];const hs=mem.get('sc_host');
+   name=n;const hs=mem.get('sc_host');
    try{
     await limit(init(),30000);
     if(c===null)for(let i=0;;i++){
      code=Array.from({length:4},()=>'BCDFGHJKLMNPQRSTVWXZ'[Math.random()*20|0]).join('');
-     st=newGame(code,pid,n,900,MAX);st.slk=2000;const v=pack();delete v.cats;
+     st=newGame(code,pid,n,900,MAX,seen.list());st.slk=2000;const v=pack();delete v.cats;
      try{await limit(db.ref().update({[at()]:{h:pid,at:TS,b:TS,g:JSON.stringify(v),p:{[pid]:{n,on:true}}},['sc/x/'+code]:TS}));break}
      catch(e){st=null;code='';if(i>4||e.message==='masa')throw e}
     }

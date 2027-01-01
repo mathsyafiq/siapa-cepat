@@ -62,11 +62,11 @@ function api(q) {
   const load = () => { const s = c.get('g_' + code); return s ? JSON.parse(s) : null; };
   const save = st => c.put('g_' + code, JSON.stringify(st), TTL);
   const beat = () => c.put('h_' + code + '_' + id, String(now), 60);
-  const out = (st, err) => ({ now: now, err: err || '', g: st ? view(st, now, hidup_(c, st, now), ambilBank_()) : null });
+  const out = (st, err) => ({ now: now, err: err || '', g: st ? view(st, now, hidup_(c, st, now), st.ph === 'lobby' ? ambilBank_() : []) : null });
 
   if (q.a === 'create') {
     do { code = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random() * 24)]).join(''); } while (c.get('g_' + code));
-    const st = newGame(code, id, q.d, 2000, MAX_PEMAIN);
+    const st = newGame(code, id, q.d, 2000, MAX_PEMAIN, (Array.isArray(q.u) ? q.u : []).slice(-1500).map(x => String(x).slice(0, 8)));
     beat(); save(st);
     return Object.assign(out(st), { url: ScriptApp.getService().getUrl() });
   }

@@ -3,6 +3,7 @@ import re, pathlib
 root = pathlib.Path(__file__).resolve().parent
 r = lambda f: (root / 'src' / f).read_text(encoding='utf-8')
 page, bank, eng = r('page.html'), r('bank.js'), r('engine.js')
+page = page.replace('/*QID*/', r('qid.js'))
 page = re.sub(r'<meta name="claude:[^>]*>\n', '', page)
 SPLIT = '</style>\n<svg width="0"'
 assert page.count(SPLIT) == 1
@@ -15,4 +16,4 @@ web = web.replace('/*ENGINE*/', bank + eng).replace('/*TRANSPORT*/', r('net_fb.j
 gas = page.replace('/*ENGINE*/', '').replace('/*TRANSPORT*/', r('net_gas.js'))
 out = root / 'apps-script'; out.mkdir(exist_ok=True)
 (out / 'Index.html').write_text('<!DOCTYPE html>\n<html lang="ms">\n<head>\n<meta charset="utf-8">\n<base target="_top">\n' + body(gas), encoding='utf-8')
-(out / 'Code.gs').write_text(r('gas_server.js') + '\n' + eng + '\n// ---------- Bank soalan sedia ada (dipakai jika tiada tab "Soalan") ----------\n' + bank, encoding='utf-8')
+(out / 'Code.gs').write_text(r('gas_server.js') + '\n' + r('qid.js') + eng + '\n// ---------- Bank soalan sedia ada (dipakai jika tiada tab "Soalan") ----------\n' + bank, encoding='utf-8')

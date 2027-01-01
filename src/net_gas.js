@@ -14,7 +14,7 @@ const NET=(()=>{
    if(s){sess=s;const e=await NET.enter(s.code,s.n);if(e)home(e)}
   },
   async enter(c,n){
-   code=c||'';try{const r=await call({a:c?'join':'create',d:n});if(r.err){code='';return r.err}code=sess.code=r.g.code;show(r);loop();return ''}catch(e){code='';return 'Tak dapat hubungi pelayan. Cuba sekali lagi.'}
+   code=c||'';try{const r=await call({a:c?'join':'create',d:n,u:c?0:seen.list()});if(r.err){code='';return r.err}code=sess.code=r.g.code;show(r);loop();return ''}catch(e){code='';return 'Tak dapat hubungi pelayan. Cuba sekali lagi.'}
   },
   send(a,d){if(a==='leave'){call({a}).catch(()=>{});return ''}return req(a,d)},
   close(){code='';clearTimeout(timer);run++},

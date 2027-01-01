@@ -10,6 +10,8 @@ Main di: https://siapacepat.mathsyafiq.com
 2. Pemain imbas QR atau buka pautan, masukkan nama, dan tekan **Saya sedia**.
 3. Host pilih bilangan round, masa dan jenis soalan, kemudian tekan **Play** bila semua dah sedia.
 
+Ada 344 soalan dalam 9 kategori: teka-teki, logik, matematik, pengetahuan am, Malaysia, sains, teka emoji, peribahasa dan bahasa. Peranti host ingat soalan yang dah keluar, jadi soalan baru ditanya dulu walaupun dalam sesi lain. Bila semua dah keluar, soalan yang paling lama tak keluar ditanya dulu.
+
 Hingga 40 pemain setiap sesi. Kalau host terputus, pemain lain boleh ambil alih.
 
 ## Fail
@@ -28,7 +30,7 @@ Game ini berkongsi projek Firebase `robomath-1cd81` dengan [Duel Robot Kira](htt
 
 ## Data
 
-Hanya nama panggilan dan jawapan disimpan, tanpa log masuk. Sesi dipadam bila pemain terakhir keluar. Sesi yang ditinggalkan dipadam selepas 6 jam, bila ada sesi baru dibuka.
+Hanya nama panggilan dan jawapan disimpan, tanpa log masuk. Senarai soalan yang dah keluar disimpan dalam pelayar setiap peranti sahaja. Sesi dipadam bila pemain terakhir keluar. Sesi yang ditinggalkan dipadam selepas 6 jam, bila ada sesi baru dibuka.
 
 ## Hak cipta
 

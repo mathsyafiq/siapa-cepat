@@ -64,6 +64,7 @@ ul{list-style:none;margin:0;padding:0}
 #bar{height:12px;border-radius:6px;background:#0003;overflow:hidden;margin:2px 0 14px}
 #bar i{display:block;height:100%;background:var(--gold);transform-origin:left;border-radius:6px}
 #q{font-size:clamp(23px,6.2vw,32px);min-height:4.2em;display:grid;place-content:center;text-align:center;text-wrap:balance;font-family:Figtree,sans-serif;font-weight:800;line-height:1.2}
+#q .em{font-size:clamp(50px,15vw,84px);line-height:1.2;margin-bottom:8px}.over #q .em{font-size:38px;margin:0}
 #opts{display:grid;gap:10px;margin-top:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
 #opts button{display:flex;align-items:center;gap:12px;text-align:left;background:var(--card);color:var(--ink);min-height:72px;font-size:18px;line-height:1.25;padding:8px 14px 8px 10px;border:4px solid transparent;overflow-wrap:anywhere}
 #opts button:disabled{opacity:1}
@@ -124,7 +125,7 @@ footer{text-align:center;font-size:14px;margin-top:22px}footer a{color:inherit;f
   <section class="card" id="cfg">
    <div class="set" style="margin-top:0"><span id="lr">Berapa round?</span><div class="row"><div class="step"><button id="rm" type="button" aria-label="Kurang satu round">−</button><output id="rn" aria-labelledby="lr"></output><button id="rp" type="button" aria-label="Tambah satu round">+</button></div><div class="chips" id="rch"></div></div></div>
    <div class="set"><span>Masa setiap soalan</span><div class="chips" id="sch"></div></div>
-   <div class="set"><span>Jenis soalan</span><div class="chips" id="cch"></div></div>
+   <div class="set"><span>Jenis soalan</span><div class="chips" id="cch"></div><p class="note" id="cnote" style="margin-top:10px"></p></div>
   </section>
   <section class="card" id="cfgtxt"></section>
   <section class="card">
@@ -153,6 +154,13 @@ footer{text-align:center;font-size:14px;margin-top:22px}footer a{color:inherit;f
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),P=()=>performance.now();
 const mem={get(k){try{return JSON.parse(sessionStorage.getItem(k))}catch(e){return null}},set(k,v){try{sessionStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let pid=mem.get('sc_id')||Math.random().toString(36).slice(2,8);mem.set('sc_id',pid);
+
+// Kod pendek bagi setiap soalan, untuk ingat soalan mana yang dah keluar.
+function qid(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0; return h.toString(36); }
+
+/* soalan yang pernah keluar pada peranti ini, paling lama dulu */
+const seen={list(){try{const l=JSON.parse(localStorage.getItem('sc_used'));return Array.isArray(l)?l.map(String):[]}catch(e){return[]}},add(q){const i=qid(q);try{localStorage.setItem('sc_used',JSON.stringify(seen.list().filter(x=>x!==i).concat(i).slice(-1500)))}catch(e){}}};
+const setQ=q=>{const[a,b]=String(q).split('\n'),e=$('q');e.textContent='';for(const[t,c]of b?[[a,'em'],[b,'']]:[[a,'']]){const s=document.createElement('span');s.className=c;s.textContent=t;e.append(s)}};
 
 /* ---- kuih ---- */
 const blok=cs=>{let s='',h=44/cs.length,y=34;cs.forEach(([a,b])=>{s+=`<path d="M8 ${y}L46 ${y+17}V${y+17+h+.4}L8 ${y+h+.4}Z" fill="${a}"/><path d="M46 ${y+17}L92 ${y}V${y+h+.4}L46 ${y+17+h+.4}Z" fill="${b}"/>`;y+=h});return s};
@@ -196,7 +204,7 @@ const NET=(()=>{
    if(s){sess=s;const e=await NET.enter(s.code,s.n);if(e)home(e)}
   },
   async enter(c,n){
-   code=c||'';try{const r=await call({a:c?'join':'create',d:n});if(r.err){code='';return r.err}code=sess.code=r.g.code;show(r);loop();return ''}catch(e){code='';return 'Tak dapat hubungi pelayan. Cuba sekali lagi.'}
+   code=c||'';try{const r=await call({a:c?'join':'create',d:n,u:c?0:seen.list()});if(r.err){code='';return r.err}code=sess.code=r.g.code;show(r);loop();return ''}catch(e){code='';return 'Tak dapat hubungi pelayan. Cuba sekali lagi.'}
   },
   send(a,d){if(a==='leave'){call({a}).catch(()=>{});return ''}return req(a,d)},
   close(){code='';clearTimeout(timer);run++},
@@ -243,6 +251,8 @@ function lobby(v,me,host){
   chips($('rch'),[5,10,15,20].filter(n=>n<=max).map(n=>[n,n]),v.n,n=>send('set',{n:+n}));
   chips($('sch'),[10,15,20,30].map(n=>[n,n+' saat']),v.secs,n=>send('set',{secs:+n}));
   chips($('cch'),[['Campur','Campur'],...v.cats.map(c=>[c[0],`${c[0]} (${c[1]})`])],v.cat,c=>send('set',{cat:c}));
+  const k=v.cats.filter(c=>v.cat==='Campur'||c[0]===v.cat),N=k.reduce((a,c)=>a+c[1],0),F=k.reduce((a,c)=>a+c[2],0);
+  $('cnote').textContent=F===N?`${N} soalan. Semuanya belum pernah keluar pada peranti ini.`:F?`${F} daripada ${N} soalan belum pernah keluar. Yang baru akan ditanya dulu.`:`Semua ${N} soalan dah pernah keluar. Yang paling lama tak keluar akan ditanya dulu.`;
  }else html($('cfgtxt'),`<h2 style="font-size:22px">${v.n} round</h2><p class="note">${v.secs} saat setiap soalan · ${esc(v.cat==='Campur'?'Soalan campur':v.cat)}</p>`);
  $('pcount').textContent=`${v.pl.length} pemain dalam sesi`;
  html($('lpl'),v.pl.map(p=>`<li class="${p.on?'':'off'}">${ku(av(p))}<span class="nm">${esc(p.n)}${p.i===pid?' <small>(anda)</small>':''}</span><span class="tag ${p.on&&p.r?'ok':''}">${!p.on?'Terputus':p.i===v.h?'Host':p.r?'Sedia':'Belum sedia'}</span>${host&&p.i!==pid?`<button type="button" data-kick="${esc(p.i)}" aria-label="Keluarkan ${esc(p.n)}">✕</button>`:''}</li>`).join(''));
@@ -253,7 +263,7 @@ function lobby(v,me,host){
 function play(v,me,host){
  screen('game');const k=v.code+v.gm+'.'+v.r+'.'+v.z;
  if(k!==key){key=k;t0=v.t0;pick=null;lastN=0;fail('','lerr');fail('');
-  $('q').textContent=v.q;html($('opts'),v.o.map((o,i)=>`<button type="button" data-i="${i}">${ku(OPT[i])}<span>${esc(o)}</span></button>`).join(''))}
+  setQ(v.q);seen.add(v.q);html($('opts'),v.o.map((o,i)=>`<button type="button" data-i="${i}">${ku(OPT[i])}<span>${esc(o)}</span></button>`).join(''))}
  else if(v.ph==='ask'&&P()<t0-250)t0=v.t0;
  const show=v.ph==='show',a=show&&me&&me.a;if(a&&a[0]!=null)pick=a[0];if(!show&&me&&me.a&&pick===null)pick=-1;
  $('res').hidden=$('win').hidden=!show;$('bar').hidden=show;$('qa').className=show?'over':'';if(!show){const c=P()<t0;$('count').hidden=!c;$('qa').hidden=c}

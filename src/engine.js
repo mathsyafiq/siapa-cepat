@@ -7,8 +7,9 @@ function shuffle(a) {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; }
   return a;
 }
-function newGame(code, host, name, grace, max) {
-  const st = { code: code, h: host, ph: 'lobby', gm: 1, v: 1, r: 0, n: 10, secs: 20, cat: 'Campur', grace: grace, max: max, pl: [], used: [], kick: [], qs: [], an: {} };
+// used = kod soalan yang dah keluar, paling lama dulu.
+function newGame(code, host, name, grace, max, used) {
+  const st = { code: code, h: host, ph: 'lobby', gm: 1, v: 1, r: 0, n: 10, secs: 20, cat: 'Campur', grace: grace, max: max, pl: [], used: used || [], kick: [], qs: [], an: {} };
   addPlayer(st, host, name);
   return st;
 }
@@ -25,9 +26,17 @@ function addPlayer(st, id, name) {
   return '';
 }
 function pool(st, bank) { return bank.filter(b => st.cat === 'Campur' || b[0] === st.cat); }
+// Pilih n soalan: yang belum pernah keluar dulu, kemudian yang paling lama tak keluar.
+function pickQs(st, bank, n) {
+  const at = {}; st.used.forEach((x, i) => { at[x] = i + 1; });
+  const c = pool(st, bank), a = b => at[qid(b[1])] || 0;
+  let p = shuffle(c.filter(b => !a(b))).slice(0, n); const need = n - p.length;
+  if (need > 0) p = shuffle(p.concat(shuffle(c.filter(a).sort((x, y) => a(x) - a(y)).slice(0, need * 2)).slice(0, need)));
+  return p.map(b => { const o = shuffle(b.slice(2, 6).filter(x => x !== '')); return [b[1], o, o.indexOf(b[2])]; });
+}
 function ask(st, r, now) {
   if (r >= st.qs.length) { st.ph = 'end'; }
-  else { st.ph = 'ask'; st.r = r; st.z = (st.z || 0) + 1; st.an = {}; st.win = null; st.at = now + LEAD; }
+  else { st.ph = 'ask'; st.r = r; st.z = (st.z || 0) + 1; st.an = {}; st.win = null; st.at = now + LEAD; const id = qid(st.qs[r][0]); st.used = st.used.filter(x => x !== id).concat(id); }
   st.v++;
 }
 function reveal(st, now) {
@@ -77,12 +86,9 @@ function act(st, id, a, d, now, live, bank) {
   }
   else if (a === 'start' && st.ph === 'lobby') {
     if (st.pl.some(p => p.i !== st.h && !p.r && live.indexOf(p.i) >= 0)) return 'Masih ada pemain yang belum sedia.';
-    let c = pool(st, bank), f = c.filter(b => st.used.indexOf(b[1]) < 0);
+    const c = pool(st, bank);
     if (!c.length) return 'Tiada soalan dalam kategori ini.';
-    st.n = Math.min(st.n, c.length);
-    if (f.length < st.n) { st.used = []; f = c; }
-    st.qs = shuffle(f).slice(0, st.n).map(b => { const o = shuffle(b.slice(2, 6).filter(x => x !== '')); return [b[1], o, o.indexOf(b[2])]; });
-    st.used = st.used.concat(st.qs.map(q => q[0]));
+    st.n = Math.min(st.n, c.length); st.qs = pickQs(st, bank, st.n);
     st.pl.forEach(p => { p.s = p.c = p.t = 0; });
     ask(st, 0, now);
   }
@@ -102,7 +108,10 @@ function view(st, now, live, bank) {
     return o;
   });
   if (st.kick.length) v.kick = st.kick;
-  if (st.ph === 'lobby') { const m = {}; bank.forEach(b => { m[b[0]] = (m[b[0]] || 0) + 1; }); v.cats = Object.keys(m).map(c => [c, m[c]]); }
+  if (st.ph === 'lobby') { // [kategori, jumlah, belum pernah keluar]
+    const m = {}, u = {}; st.used.forEach(x => { u[x] = 1; });
+    bank.forEach(b => { const c = m[b[0]] = m[b[0]] || [b[0], 0, 0]; c[1]++; if (!u[qid(b[1])]) c[2]++; }); v.cats = Object.keys(m).map(c => m[c]);
+  }
   if (st.ph === 'ask' || st.ph === 'show') { const q = st.qs[st.r]; v.q = q[0]; v.o = q[1]; }
   if (st.ph === 'ask') v.in = st.at - now;
   if (st.ph === 'show') { v.k = st.qs[st.r][2]; v.win = st.win; v.left = st.until - now; }
